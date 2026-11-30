@@ -2,4 +2,12 @@
 	<PropertyGroup Label="Show only relative paths in stacktraces" Condition="$(Configuration) == 'Release'">
 		<PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)'))=.\</PathMap>
 	</PropertyGroup>
+	<PropertyGroup Label="Test build for Playwright, never to be shipped to students" Condition="$(Configuration) == 'Playwright'">
+		<DebugType>pdbonly</DebugType>
+		<DefineConstants>TRACE;PLAYWRIGHT</DefineConstants>
+		<ErrorReport>prompt</ErrorReport>
+		<Optimize>true</Optimize>
+		<OutputPath>bin\$(Platform)\$(Configuration)\</OutputPath>
+		<PlatformTarget>$(Platform)</PlatformTarget>
+	</PropertyGroup>
 </Project>

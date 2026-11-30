@@ -354,6 +354,15 @@ namespace SafeExamBrowser.Browser
 
 			InitializeProxySettings(cefSettings);
 
+#if PLAYWRIGHT
+			if (int.TryParse(Environment.GetEnvironmentVariable("SEB_REMOTE_DEBUGGING_PORT"), out var remoteDebuggingPort))
+			{
+				cefSettings.RemoteDebuggingPort = remoteDebuggingPort;
+				cefSettings.CefCommandLineArgs.Add("remote-allow-origins", "*");
+				logger.Warn($"Remote debugging is enabled on port {remoteDebuggingPort}. This is a Playwright test build and must never reach students!");
+			}
+#endif
+
 			logger.Debug($"Accept Language: {cefSettings.AcceptLanguageList}");
 			logger.Debug($"Cache Path: {cefSettings.CachePath}");
 			logger.Debug($"Engine Version: Chromium {Cef.ChromiumVersion}, CEF {Cef.CefVersion}, CefSharp {Cef.CefSharpVersion}");

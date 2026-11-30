@@ -8,6 +8,11 @@ on:
 jobs:
   build:
     runs-on: windows-2022
+    strategy:
+      matrix:
+        configuration: [Playwright, Release]
+    env:
+      OUTPUT: SafeExamBrowser.Runtime\bin\x64\${{ matrix.configuration }}
     steps:
       - uses: actions/checkout@v4
 
@@ -18,20 +23,44 @@ jobs:
       - name: Restore packages
         run: nuget restore SafeExamBrowser.sln
 
+      # Same version scheme as appveyor.yml, so the user agent reads like a real SEB.
+      - name: Set the version
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path appveyor.yml -Pattern "^version: '(\d+\.\d+\.\d+)\." ).Matches[0].Groups[1].Value
+          $suffix = if ("${{ matrix.configuration }}" -eq "Playwright") { "-playwright" } else { "" }
+          Get-ChildItem -Recurse -Filter AssemblyInfo.cs | ForEach-Object {
+            (Get-Content $_.FullName) `
+              -replace 'AssemblyVersion\("[^"]*"\)', "AssemblyVersion(""$version.${{ github.run_number }}"")" `
+              -replace 'AssemblyFileVersion\("[^"]*"\)', "AssemblyFileVersion(""$version.${{ github.run_number }}"")" `
+              -replace 'AssemblyInformationalVersion\("[^"]*"\)', "AssemblyInformationalVersion(""$version$suffix (x64)"")" |
+              Set-Content $_.FullName
+          }
+
       # The installer projects sign with SEB's certificate, so build the runtime and client only.
       # The client's post-build step copies itself and the browser into the runtime's output folder.
       - name: Build
-        run: msbuild SafeExamBrowser.sln /m /verbosity:minimal /p:Configuration=Release /p:Platform=x64 "/t:SafeExamBrowser_Runtime;SafeExamBrowser_Client"
+        run: msbuild SafeExamBrowser.sln /m /verbosity:minimal /p:Configuration=${{ matrix.configuration }} /p:Platform=x64 "/t:SafeExamBrowser_Runtime;SafeExamBrowser_Client"
 
       - name: Check the output
         shell: pwsh
         run: |
-          $out = "SafeExamBrowser.Runtime\bin\x64\Release"
           foreach ($exe in "SafeExamBrowser.exe", "SafeExamBrowser.Client.exe") {
-            if (-not (Test-Path "$out\$exe")) { throw "$exe is missing from $out" }
+            if (-not (Test-Path "$env:OUTPUT\$exe")) { throw "$exe is missing from $env:OUTPUT" }
           }
+
+          $marker = "SEB_REMOTE_DEBUGGING_PORT"
+          $containing = Get-ChildItem "$env:OUTPUT\SafeExamBrowser*.dll", "$env:OUTPUT\SafeExamBrowser*.exe" | Where-Object {
+            $bytes = [IO.File]::ReadAllBytes($_.FullName)
+            $texts = [Text.Encoding]::ASCII.GetString($bytes), [Text.Encoding]::Unicode.GetString($bytes), [Text.Encoding]::Unicode.GetString($bytes, 1, $bytes.Length - 1)
+            $texts | Where-Object { $_.Contains($marker) }
+          }
+          Write-Host "Binaries containing ${marker}: $($containing.Name -join ', ')"
+
+          if ("${{ matrix.configuration }}" -eq "Playwright" -and -not $containing) { throw "The Playwright build lacks the remote debugging code." }
+          if ("${{ matrix.configuration }}" -ne "Playwright" -and $containing) { throw "The ${{ matrix.configuration }} build contains the remote debugging code." }
 
       - uses: actions/upload-artifact@v4
         with:
-          name: seb-release-x64
-          path: SafeExamBrowser.Runtime/bin/x64/Release
+          name: seb-${{ matrix.configuration }}-x64
+          path: ${{ env.OUTPUT }}
