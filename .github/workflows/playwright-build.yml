@@ -23,11 +23,11 @@ jobs:
       - name: Restore packages
         run: nuget restore SafeExamBrowser.sln
 
-      # Same version scheme as appveyor.yml, so the user agent reads like a real SEB.
+      # Same version scheme as appveyor-release.yml, so the user agent reads like a real SEB.
       - name: Set the version
         shell: pwsh
         run: |
-          $version = (Select-String -Path appveyor.yml -Pattern "^version: '(\d+\.\d+\.\d+)\." ).Matches[0].Groups[1].Value
+          $version = (Select-String -Path appveyor-release.yml -Pattern "^version: '(\d+\.\d+\.\d+)\." ).Matches[0].Groups[1].Value
           $suffix = if ("${{ matrix.configuration }}" -eq "Playwright") { "-playwright" } else { "" }
           Get-ChildItem -Recurse -Filter AssemblyInfo.cs | ForEach-Object {
             (Get-Content $_.FullName) `
