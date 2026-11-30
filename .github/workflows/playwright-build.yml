@@ -108,6 +108,18 @@ jobs:
           Write-Host ($pages | ConvertTo-Json)
           if (-not ($pages | Where-Object { $_.type -eq "page" -and $_.url -like "https://example.com*" })) { throw "No page at the start URL." }
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Playwright smoke test
+        working-directory: Playwright/smoke
+        env:
+          SEB_REMOTE_DEBUGGING_PORT: 9222
+        run: |
+          npm ci
+          npx playwright test
+
       - name: Screenshot
         if: always()
         shell: pwsh
