@@ -64,3 +64,68 @@ jobs:
         with:
           name: seb-${{ matrix.configuration }}-x64
           path: ${{ env.OUTPUT }}
+
+  run:
+    needs: build
+    runs-on: windows-2022
+    env:
+      SEB: ${{ github.workspace }}\seb
+      CONFIG: ${{ github.workspace }}\Playwright\test.seb
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: seb-Playwright-x64
+          path: seb
+
+      - name: Without the variable the debugging port stays closed
+        shell: pwsh
+        run: |
+          . Playwright\ci\seb.ps1
+          Start-Seb
+          Wait-BrowserProcess
+          Start-Sleep -Seconds 15
+          if (Test-Port 9222) { throw "Port 9222 is open although SEB_REMOTE_DEBUGGING_PORT is not set." }
+          Write-Host "Port 9222 is closed."
+          Stop-Seb
+
+      - name: With the variable SEB serves CDP and opens the start URL
+        shell: pwsh
+        run: |
+          . Playwright\ci\seb.ps1
+          $env:SEB_REMOTE_DEBUGGING_PORT = "9222"
+          Start-Seb
+          $version = Wait-Cdp 9222
+          Write-Host ($version | ConvertTo-Json)
+          if ($version.Browser -notmatch "Chrome/") { throw "Port 9222 does not answer as Chromium." }
+          $deadline = (Get-Date).AddSeconds(60)
+          do {
+            $pages = Invoke-RestMethod http://127.0.0.1:9222/json/list
+            if ($pages | Where-Object { $_.type -eq "page" -and $_.url -like "https://example.com*" }) { break }
+            Start-Sleep -Seconds 2
+          } while ((Get-Date) -lt $deadline)
+          Write-Host ($pages | ConvertTo-Json)
+          if (-not ($pages | Where-Object { $_.type -eq "page" -and $_.url -like "https://example.com*" })) { throw "No page at the start URL." }
+
+      - name: Screenshot
+        if: always()
+        shell: pwsh
+        run: |
+          . Playwright\ci\seb.ps1
+          Save-Screenshot "$env:RUNNER_TEMP\screens\desktop.png"
+
+      - name: Stop SEB
+        if: always()
+        shell: pwsh
+        run: |
+          . Playwright\ci\seb.ps1
+          Stop-Seb
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seb-logs
+          path: |
+            ~\AppData\Local\SafeExamBrowser\Logs
+            ${{ runner.temp }}\screens

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+	Test configuration for Playwright on a CI virtual machine. It turns off the lockdown that would block an unattended run.
+	Never hand this configuration to students.
+-->
+<plist version="1.0">
+<dict>
+	<key>sebConfigPurpose</key>
+	<integer>0</integer>
+	<key>startURL</key>
+	<string>https://example.com</string>
+	<key>sendBrowserExamKey</key>
+	<true/>
+
+	<key>createNewDesktop</key>
+	<false/>
+	<key>killExplorerShell</key>
+	<false/>
+
+	<key>allowVirtualMachine</key>
+	<true/>
+	<key>sebServiceIgnore</key>
+	<true/>
+	<key>sebServicePolicy</key>
+	<integer>0</integer>
+	<key>allowScreenSharing</key>
+	<true/>
+	<key>allowedDisplaysMaxNumber</key>
+	<integer>10</integer>
+	<key>allowedDisplaysIgnoreFailure</key>
+	<true/>
+	<key>allowedDisplayBuiltinEnforce</key>
+	<false/>
+	<key>enableCursorVerification</key>
+	<false/>
+	<key>enableSessionVerification</key>
+	<false/>
+	<key>disableSessionChangeLockScreen</key>
+	<true/>
+
+	<key>allowQuit</key>
+	<true/>
+	<key>enableScreenProctoring</key>
+	<false/>
+	<key>showProctoringDisclaimer</key>
+	<false/>
+</dict>
+</plist>
