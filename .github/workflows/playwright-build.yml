@@ -1,0 +1,37 @@
+name: Playwright build
+
+on:
+  push:
+    branches: [playwright]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - uses: nuget/setup-nuget@v2
+
+      - name: Restore packages
+        run: nuget restore SafeExamBrowser.sln
+
+      # The installer projects sign with SEB's certificate, so build the runtime and client only.
+      # The client's post-build step copies itself and the browser into the runtime's output folder.
+      - name: Build
+        run: msbuild SafeExamBrowser.sln /m /verbosity:minimal /p:Configuration=Release /p:Platform=x64 "/t:SafeExamBrowser_Runtime;SafeExamBrowser_Client"
+
+      - name: Check the output
+        shell: pwsh
+        run: |
+          $out = "SafeExamBrowser.Runtime\bin\x64\Release"
+          foreach ($exe in "SafeExamBrowser.exe", "SafeExamBrowser.Client.exe") {
+            if (-not (Test-Path "$out\$exe")) { throw "$exe is missing from $out" }
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seb-release-x64
+          path: SafeExamBrowser.Runtime/bin/x64/Release
